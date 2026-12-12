@@ -1,0 +1,167 @@
+# Documentación técnica: Sistema distribuido mediante Java RMI
+
+## 1. Introducción
+
+El proyecto consiste en desarrollar un sistema distribuido utilizando Java RMI (Remote Method Invocation), que permite la comunicación entre diferentes procesos Java mediante invocaciones de métodos remotos.
+
+El sistema cuenta con un coordinador encargado de localizar los servicios disponibles, distribuir las solicitudes y recibir sus resultados.
+
+Se implementaron dos tipos de nodos:
+
+- **Nodos matemáticos:** ejecutan operaciones de suma, resta, multiplicación y factorial.
+- **Nodo PDF:** recibe contenido de texto, genera un documento PDF mediante Apache PDFBox y devuelve el archivo al coordinador.
+
+## 2. Tecnologías utilizadas
+
+- Java JDK Eclipse Temurin 21.
+- Apache Maven.
+- Apache PDFBox 3.0.8.
+- Java RMI.
+- IntelliJ IDEA.
+
+## 3. Arquitectura del sistema
+
+La arquitectura utiliza una interfaz común denominada `ServicioRemoto`, que permite identificar los diferentes servicios disponibles.
+
+A partir de ella se implementan dos interfaces especializadas:
+
+- `OperacionRemota`: define las operaciones matemáticas.
+- `GeneradorPDFRemoto`: define la generación de documentos PDF.
+
+El coordinador utiliza estas interfaces para identificar el tipo de servicio y ejecutar el método correspondiente.
+
+### Componentes principales
+
+**ServicioRemoto.java**
+
+Interfaz común que declara el método `nombre()`, utilizado para identificar cada servicio remoto.
+
+**OperacionRemota.java**
+
+Extiende `ServicioRemoto` y declara el método `ejecutar(int a, int b)`, utilizado por los nodos matemáticos.
+
+**GeneradorPDFRemoto.java**
+
+Extiende `ServicioRemoto` y declara el método `generarPDF(String contenido)`, que devuelve el documento generado mediante un arreglo de bytes (`byte[]`).
+
+**Nodo.java**
+
+Implementa las operaciones matemáticas. Cada instancia recibe un tipo de operación y un puerto de comunicación.
+
+**GeneradorPDFImpl.java**
+
+Implementa el servicio remoto de generación de documentos. Utiliza Apache PDFBox para crear archivos PDF y devolver su contenido en memoria.
+
+**ServidorPDF.java**
+
+Inicializa y publica el servicio PDF en el registro RMI.
+
+**Coordinador.java**
+
+Localiza los servicios remotos, identifica su tipo, solicita los datos necesarios y ejecuta las operaciones correspondientes.
+
+También recibe los documentos PDF y los almacena localmente en la carpeta `documentos`.
+
+## 4. Funcionamiento de Java RMI
+
+La comunicación se realiza mediante registros RMI (Registry).
+
+Cada nodo publica un objeto remoto bajo el nombre `Operacion`. El coordinador utiliza la dirección IP y el puerto del registro para localizarlo.
+
+El procedimiento general es:
+
+1. El nodo inicia su registro RMI.
+2. Publica su objeto remoto.
+3. El coordinador consulta el registro mediante `lookup("Operacion")`.
+4. Obtiene el servicio remoto mediante la interfaz común `ServicioRemoto`.
+5. Identifica el tipo de servicio mediante `instanceof`.
+6. Ejecuta el método especializado correspondiente.
+7. Recibe y presenta el resultado.
+
+En el caso del nodo PDF, el documento se transmite mediante un arreglo de bytes, permitiendo que el coordinador reconstruya y almacene el archivo localmente.
+
+## 5. Ejecución del sistema
+
+Para ejecutar el proyecto se deben iniciar los servidores y posteriormente el coordinador.
+
+### Nodo matemático
+
+Ejemplo para iniciar un nodo de suma:
+
+```bash
+java Nodo 127.0.0.1 SUMA 1100
+```
+
+El registro utiliza el puerto 1100 y el objeto remoto utiliza el puerto 1101.
+
+Las operaciones disponibles son:
+
+- SUMA
+- RESTA
+- MULTIPLICACION
+- FACTORIAL
+
+### Nodo PDF
+
+Ejemplo de configuración:
+
+```bash
+java ServidorPDF 127.0.0.1 1200
+```
+
+El registro utiliza el puerto 1200 y el objeto remoto utiliza el puerto 1201, según la configuración implementada.
+
+### Coordinador
+
+Para conectar ambos servicios:
+
+```bash
+java Coordinador 127.0.0.1:1100 127.0.0.1:1200
+```
+
+El coordinador presenta un menú que permite seleccionar un nodo individual o ejecutar todos los servicios disponibles mediante la opción `T`.
+
+## 6. Ejecución concurrente
+
+El coordinador utiliza `ExecutorService` para ejecutar las solicitudes mediante un conjunto de hilos.
+
+Cuando se selecciona la opción `T. Todos`:
+
+- Los nodos matemáticos reciben los mismos valores de entrada.
+- Los nodos PDF reciben el contenido del documento.
+- Las solicitudes se procesan concurrentemente.
+- Los resultados se recopilan y muestran en la terminal.
+
+Se establece un límite de espera de ocho segundos para la ejecución de las tareas del coordinador.
+
+## 7. Almacenamiento de documentos
+
+Cuando el coordinador recibe un documento PDF:
+
+1. Comprueba que los bytes recibidos sean válidos.
+2. Crea la carpeta `documentos` si todavía no existe.
+3. Genera un nombre de archivo único.
+4. Escribe los bytes recibidos en el archivo correspondiente.
+
+De esta manera, los documentos generados remotamente quedan disponibles en el equipo donde se ejecuta el coordinador.
+
+## 8. Pruebas realizadas
+
+Se realizaron las siguientes pruebas funcionales:
+
+- Ejecución individual de las operaciones matemáticas.
+- Generación remota de documentos PDF.
+- Recepción y almacenamiento local de documentos.
+- Comunicación entre procesos Java independientes.
+- Ejecución simultánea de nodos matemáticos y PDF.
+- Detección de nodos desconectados.
+
+En la prueba de desconexión, el coordinador mostró el error `Connection refused` para el nodo PDF, mientras que el nodo matemático continuó ejecutando correctamente su operación.
+
+## 9. Conclusión
+
+Se implementó un sistema distribuido utilizando Java RMI que permite integrar diferentes tipos de servicios remotos mediante una interfaz común.
+
+La arquitectura permite ejecutar operaciones matemáticas y generar documentos PDF desde procesos independientes, utilizando comunicación remota y ejecución concurrente.
+
+La implementación demuestra el uso de interfaces remotas, registros RMI, transferencia de datos entre procesos y administración de tareas concurrentes en Java.
